@@ -1,10 +1,10 @@
 # RAPPORT DevSecOps · NexaNotes
 
-Nom(s) :
-Dépôt GitHub :
+Nom(s) :Sildillia Samuel
+Dépôt GitHub :https://github.com/samuelsildillia-art/nexanotes.git
 
 ## Jour 1 · Pipeline CI, SAST et secrets
-- Lien de la première exécution verte :
+- Lien de la première exécution verte :https://github.com/samuelsildillia-art/nexanotes/actions/runs/47847694538
 - Capture de la protection de branche :
 - Findings Semgrep (règle, fichier:ligne, décision, justification) :
 - Findings Gitleaks (règle, fichier, décision, justification) :
