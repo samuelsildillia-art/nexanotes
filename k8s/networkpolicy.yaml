@@ -1,0 +1,15 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: nexanotes-ingress
+  namespace: nexanotes
+spec:
+  podSelector:
+    matchLabels:
+      app: nexanotes
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 5000
