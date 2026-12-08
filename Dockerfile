@@ -1,8 +1,20 @@
-FROM python:3.12
-
-WORKDIR /app
-COPY . .
+# ---- Étape de build : les dépendances s'installent ici ----
+FROM python:3.12-slim AS build
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+WORKDIR /build
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+COPY requirements.txt .
 RUN pip install -r requirements.txt
 
+# ---- Étape finale : runtime minimal, non root ----
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:$PATH"
+RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin appuser
+WORKDIR /app
+COPY --from=build /opt/venv /opt/venv
+COPY --chown=appuser:appuser . .
+USER 10001
 EXPOSE 5000
 CMD ["gunicorn", "-b", "0.0.0.0:5000", "wsgi:app"]
