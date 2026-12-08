@@ -1,6 +1,6 @@
 flask==2.3.2
 werkzeug==3.0.3
 pyyaml==6.0.1
-requests==2.25.0
+requests==2.31.0
 gunicorn==22.0.0
-urllib3>=1.26.21
+urllib3>=2.2.2
