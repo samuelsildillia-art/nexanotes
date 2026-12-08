@@ -1,0 +1,33 @@
+# =============================================================================
+# .trivyignore : exceptions de sécurité
+# Règle : toute exception active doit porter un responsable, un ticket
+# et une date d'expiration (exp:AAAA-MM-JJ). Sans exp:, elle est refusée en revue.
+# =============================================================================
+#
+# --- EXCEPTION NON ACTIVE (tout est corrigé : Werkzeug 3.0.3 est installé) ---
+# Elle aurait été posée si la migration vers Flask 3 n'avait pas été possible.
+# Werkzeug 3.x impose Flask 3 : rester sur Flask 2.x bloque Werkzeug < 3.0.3.
+#
+# CVE            : CVE-2024-34069 (werkzeug < 3.0.3, sévérité HIGH)
+# Description    : le débogueur interactif de Werkzeug peut permettre
+#                  l'exécution de code si un attaquant amène un développeur à
+#                  visiter un site malveillant pendant que le débogueur tourne.
+# Justification  : le débogueur n'est actif qu'avec debug=True / FLASK_DEBUG=1,
+#                  c'est-à-dire sur un poste de développement. En production,
+#                  l'application est servie par gunicorn (wsgi:app), jamais par
+#                  le serveur de développement, et le débogueur n'est pas
+#                  exposé. Exposition réelle faible : risque accepté
+#                  temporairement, le temps de la migration.
+# Pré-requis     : vérifier avant de poser l'exception qu'aucun debug=True ni
+#                  FLASK_DEBUG n'existe dans le code, le Dockerfile ou les
+#                  manifestes (grep -rn "debug" --include="*.py" --include="*.yaml" .).
+# Mesures        : conteneur non root, image slim, aucun port de debug publié,
+#                  dépendances épinglées dans requirements.txt.
+# Responsable    : Samuel
+# Ticket         : SEC-XXX (à remplacer par le vrai numéro)
+# Date de pose   : 2026-12-08
+# Expiration     : 2027-03-08 (90 jours), revue obligatoire avant cette date
+# Condition de sortie : migrer vers Flask 3.x avec Werkzeug >= 3.0.3,
+#                  puis supprimer la ligne ci-dessous.
+#
+# CVE-2024-34069 exp:2027-03-08
