@@ -1,0 +1,2 @@
+# PAPERVAULT_API_KEY (clé considérée comme réelle, révoquée chez le fournisseur, lue via env)
+86cfa0a8d5a02824afd9894e0728ec8c9741cb3e:app/config.py:generic-api-key:8
