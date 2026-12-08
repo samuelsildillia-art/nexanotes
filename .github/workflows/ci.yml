@@ -1,4 +1,5 @@
 name: CI
+
 on:
   push:
     branches: [main]
@@ -20,3 +21,20 @@ jobs:
       - run: pytest -q --junitxml=report.xml
       - run: docker build -t nexanotes:${{ github.sha }} .
 
+  sast:
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          semgrep scan --config p/python --config rules/ \
+            --severity ERROR --error \
+            --sarif --output semgrep.sarif
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: semgrep.sarif
