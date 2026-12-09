@@ -133,3 +133,34 @@ jobs:
       - name: Arrêt de NexaNotes
         if: always()
         run: docker rm -f nexanotes
+
+  sbom:
+    runs-on: ubuntu-latest
+    needs: build-test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build de l'image
+        run: docker build -t nexanotes:1.0.0 .
+
+      - name: Export de l'image
+        run: docker save nexanotes:1.0.0 -o image.tar
+
+      - name: Génération du SBOM (syft, CycloneDX)
+        run: |
+          docker run --rm -v "$PWD:/work" anchore/syft:v1.38.0 \
+            docker-archive:/work/image.tar -o cyclonedx-json=/work/sbom.cdx.json
+
+      - name: Publier le SBOM
+        if: always()
+        uses: actions/upload-artifact@v4 # TODO: épingler par SHA comme les autres actions
+        with:
+          name: sbom
+          path: sbom.cdx.json
+
+      - name: Analyse du SBOM (grype)
+        # --only-fixed : ne bloque que sur les vulnérabilités High/Critical corrigeables.
+        # Retirer cette option pour bloquer aussi sur les "won't fix" Debian.
+        run: |
+          docker run --rm -v "$PWD:/work" anchore/grype:v0.104.0 \
+            sbom:/work/sbom.cdx.json --fail-on high --only-fixed
