@@ -12,4 +12,13 @@ def create_app(test_config=None):
         app.config.update(test_config)
     db.init_app(app)
     app.register_blueprint(bp)
+
+    @app.after_request
+    def set_security_headers(resp):
+        resp.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'"
+        resp.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+        resp.headers["Cache-Control"] = "no-store"
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        return resp
+
     return app
