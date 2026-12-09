@@ -34,7 +34,7 @@ jobs:
           semgrep scan --config p/python --config rules/ \
             --severity ERROR --error \
             --sarif --output semgrep.sarif
-      - uses: github/codeql-action/upload-sarif@v3
+      - uses: github/codeql-action/upload-sarif@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6 # v3.39.6
         if: always()
         with:
           sarif_file: semgrep.sarif
@@ -48,3 +48,119 @@ jobs:
       - run: |
           docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 \
             git /repo --redact -v
+
+  sca:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+  image-scan:
+    runs-on: ubuntu-latest
+    needs: build-test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build Docker image
+        run: docker build -t nexanotes:${{ github.sha }} .
+      - name: Scan Docker image with Trivy
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          scan-type: image
+          image-ref: nexanotes:${{ github.sha }}
+          scanners: vuln,misconfig,secret
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+  iac:
+    name: iac
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Checkov
+        run: pipx install checkov==3.4.14
+      - name: Scan IaC (Terraform et Kubernetes)
+        run: checkov -d infra/ -d k8s/ --compact
+
+  dast:
+    runs-on: ubuntu-latest
+    needs: image-scan
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build de l'image
+        run: docker build -t nexanotes .
+
+      - name: Démarrage de NexaNotes
+        run: docker run -d --name nexanotes -p 5000:5000 nexanotes
+
+      - name: Attente du healthcheck
+        run: |
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:5000/health && exit 0
+            sleep 1
+          done
+          echo "NexaNotes n'a pas démarré" >&2
+          docker logs nexanotes
+          exit 1
+
+      - name: ZAP baseline scan (bloquant sur les règles FAIL de rules.tsv)
+        run: |
+          chmod 777 "$PWD"
+          docker run --rm --network host -v "$PWD:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://localhost:5000 \
+            -r zap-report.html -J zap-report.json -c rules.tsv -I
+
+      - name: Publier le rapport ZAP
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: zap-report
+          path: |
+            zap-report.html
+            zap-report.json
+
+      - name: Arrêt de NexaNotes
+        if: always()
+        run: docker rm -f nexanotes
+
+  sbom:
+    runs-on: ubuntu-latest
+    needs: build-test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build de l'image
+        run: docker build -t nexanotes:1.0.0 .
+
+      - name: Export de l'image
+        run: docker save nexanotes:1.0.0 -o image.tar
+
+      - name: Génération du SBOM (syft, CycloneDX)
+        run: |
+          docker run --rm -v "$PWD:/work" anchore/syft:v1.38.0 \
+            docker-archive:/work/image.tar -o cyclonedx-json=/work/sbom.cdx.json
+
+      - name: Publier le SBOM
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sbom
+          path: sbom.cdx.json
+
+      - name: Analyse du SBOM (grype)
+        # --only-fixed : ne bloque que sur les vulnérabilités High/Critical corrigeables.
+        # Retirer cette option pour bloquer aussi sur les "won't fix" Debian.
+        run: |
+          docker run --rm -v "$PWD:/work" anchore/grype:v0.104.0 \
+            sbom:/work/sbom.cdx.json --fail-on high --only-fixed
