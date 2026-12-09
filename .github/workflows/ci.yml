@@ -34,7 +34,7 @@ jobs:
           semgrep scan --config p/python --config rules/ \
             --severity ERROR --error \
             --sarif --output semgrep.sarif
-      - uses: github/codeql-action/upload-sarif@v3
+      - uses: github/codeql-action/upload-sarif@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6 # v3.39.6
         if: always()
         with:
           sarif_file: semgrep.sarif
@@ -123,7 +123,7 @@ jobs:
 
       - name: Publier le rapport ZAP
         if: always()
-        uses: actions/upload-artifact@v4 # TODO: épingler par SHA comme les autres actions
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: zap-report
           path: |
@@ -153,7 +153,7 @@ jobs:
 
       - name: Publier le SBOM
         if: always()
-        uses: actions/upload-artifact@v4 # TODO: épingler par SHA comme les autres actions
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sbom
           path: sbom.cdx.json
