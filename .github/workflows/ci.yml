@@ -113,19 +113,22 @@ jobs:
           docker logs nexanotes
           exit 1
 
-      - name: ZAP baseline scan (observation)
+      - name: ZAP baseline scan (bloquant sur les règles FAIL de rules.tsv)
         run: |
           chmod 777 "$PWD"
           docker run --rm --network host -v "$PWD:/zap/wrk:rw" \
             ghcr.io/zaproxy/zaproxy:stable \
-            zap-baseline.py -t http://localhost:5000 -r zap-report.html -I
+            zap-baseline.py -t http://localhost:5000 \
+            -r zap-report.html -J zap-report.json -c rules.tsv -I
 
       - name: Publier le rapport ZAP
         if: always()
         uses: actions/upload-artifact@v4 # TODO: épingler par SHA comme les autres actions
         with:
           name: zap-report
-          path: zap-report.html
+          path: |
+            zap-report.html
+            zap-report.json
 
       - name: Arrêt de NexaNotes
         if: always()
