@@ -21,6 +21,9 @@ RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin appuser
 WORKDIR /app
 COPY --from=build /opt/venv /opt/venv
 COPY --chown=appuser:appuser . .
+RUN mkdir -p /data && chown appuser:appuser /data
+ENV NEXANOTES_DB=/data/nexanotes.db
+USER 10001
 USER 10001
 EXPOSE 5000
 CMD ["gunicorn", "-b", "0.0.0.0:5000", "wsgi:app"]
